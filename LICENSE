@@ -1,0 +1,8 @@
+This artifact is provided for academic reproducibility.
+
+Third-party projects referenced by the scripts retain their original licenses,
+including SHADE, APSU, MPC4J, Microsoft SEAL, Kuku, cppzmq, and libOTe.
+
+Do not treat patched third-party file snapshots as newly licensed source; they
+are included only to document the compatibility changes used in reproduction.
+
