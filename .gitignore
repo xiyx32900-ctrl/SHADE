@@ -19,3 +19,12 @@ thirdparty/
 local/
 deps/
 
+# Local RAG inputs, work areas and recovered text must stay out of Git.
+/runs/
+/cases/
+/paired/
+/external/
+*.jsonl
+*.tsv
+!results/validation_1KiB/primary/*/trial*.log
+!results/validation_1KiB/audit/*/trial*.log

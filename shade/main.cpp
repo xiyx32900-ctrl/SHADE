@@ -4,11 +4,15 @@
 #include <chrono>
 #include <array>
 #include <numeric>
+#include <cstring>
 #include <unordered_set>
+#include "../apsu/rag_records.h"
 #include <boost/multiprecision/cpp_int.hpp>
+#ifndef SHADE_RAG_ONLY
 #include <libOTe/Tools/LDPC/Mtx.h>
 #include <libOTe/Tools/LDPC/Util.h>
 #include <libOTe_Tests/Common.h>
+#endif
 #include <libOTe/Base/SimplestOT.h>
 #include <coproto/Socket/AsioSocket.h>
 #include <cryptoTools/Network/IOService.h>
@@ -20,9 +24,11 @@
 #include <cryptoTools/Crypto/RandomOracle.h>
 #include "Paxos.h"
 #include "PaxosImpl.h"
+#ifndef SHADE_RAG_ONLY
 #include "SimpleIndex.h"
 #include "RsPsi.h"
 #include "RsOprf.h"
+#endif
 #include <libdivide.h>
 using namespace oc;
 using namespace volePSI;;
@@ -74,7 +80,7 @@ block intToBlock(cpp_int x)
     x %= egPrime();
     u64 lo = static_cast<u64>(x & ((cpp_int(1) << 64) - 1));
     u64 hi = static_cast<u64>((x >> 64) & ((cpp_int(1) << 64) - 1));
-    return block(lo, hi);
+    return block(hi, lo);
 }
 
 cpp_int randomScalar(PRNG& prng)
@@ -118,27 +124,30 @@ struct EgCiphertext
     block c1;
 };
 
-EgCiphertext encPlain(const EgPublicKey& pk, cpp_int msg, PRNG& prng)
+EgCiphertext encPlain(const EgPublicKey& pk, const cpp_int& msg, const cpp_int& r)
 {
     const auto& p = egPrime();
-    cpp_int r = randomScalar(prng);
     cpp_int c0 = modPow(5, r);
     cpp_int c1 = (msg * modPow(pk.pk, r)) % p;
     return { intToBlock(c0), intToBlock(c1) };
 }
 
-EgCiphertext encSentinel(const EgPublicKey& pk, cpp_int sentinel, PRNG& prng)
+EgCiphertext encSentinel(const EgPublicKey& pk, const cpp_int& sentinel, PRNG& prng)
 {
-    return encPlain(pk, sentinel, prng);
+    return encPlain(pk, sentinel, randomScalar(prng));
+}
+
+EgCiphertext reRand(const EgPublicKey& pk, EgCiphertext c, const cpp_int& r)
+{
+    const auto& p = egPrime();
+    cpp_int c0 = (blockToInt(c.c0) * modPow(5, r)) % p;
+    cpp_int c1 = (blockToInt(c.c1) * modPow(pk.pk, r)) % p;
+    return { intToBlock(c0), intToBlock(c1) };
 }
 
 EgCiphertext reRand(const EgPublicKey& pk, EgCiphertext c, PRNG& prng)
 {
-    const auto& p = egPrime();
-    cpp_int r = randomScalar(prng);
-    cpp_int c0 = (blockToInt(c.c0) * modPow(5, r)) % p;
-    cpp_int c1 = (blockToInt(c.c1) * modPow(pk.pk, r)) % p;
-    return { intToBlock(c0), intToBlock(c1) };
+    return reRand(pk, c, randomScalar(prng));
 }
 
 cpp_int decrypt(const EgSecretKey& sk, const EgCiphertext& c)
@@ -184,14 +193,18 @@ std::vector<block> makeSmallSet(u64 m, u64 largeSize, double overlap)
     return out;
 }
 
-std::vector<block> cuckooPermutedKeys(const std::vector<block>& inputs, u64 rho, PRNG& prng)
+std::vector<block> cuckooPermutedKeys(const std::vector<block>& inputs, u64 rho, PRNG& prng,
+                                     std::vector<u64>* permutedIndexes = nullptr)
 {
     std::vector<block> table(rho, oc::ZeroBlock);
     std::vector<u8> used(rho, 0);
+    std::vector<u64> indexes;
+    if (permutedIndexes) indexes.assign(rho, inputs.size());
     constexpr u64 hashCount = 3;
     u64 nextFree = 0;
-    for (auto x : inputs)
+    for (u64 input = 0; input < inputs.size(); ++input)
     {
+        auto x = inputs[input];
         bool placed = false;
         for (u64 h = 0; h < hashCount; ++h)
         {
@@ -200,6 +213,7 @@ std::vector<block> cuckooPermutedKeys(const std::vector<block>& inputs, u64 rho,
             {
                 table[pos] = x;
                 used[pos] = 1;
+                if (permutedIndexes) indexes[pos] = input;
                 placed = true;
                 break;
             }
@@ -214,6 +228,7 @@ std::vector<block> cuckooPermutedKeys(const std::vector<block>& inputs, u64 rho,
             }
             table[nextFree] = x;
             used[nextFree] = 1;
+            if (permutedIndexes) indexes[nextFree] = input;
         }
     }
 
@@ -227,8 +242,12 @@ std::vector<block> cuckooPermutedKeys(const std::vector<block>& inputs, u64 rho,
         std::swap(perm[i - 1], perm[prng.get<u64>() % i]);
 
     std::vector<block> out(rho);
+    if (permutedIndexes) permutedIndexes->resize(rho);
     for (u64 i = 0; i < rho; ++i)
+    {
         out[i] = table[perm[i]];
+        if (permutedIndexes) (*permutedIndexes)[i] = indexes[perm[i]];
+    }
     return out;
 }
 
@@ -378,6 +397,7 @@ void perfShadeFull(oc::CLP& cmd)
 }
 
 
+#ifndef SHADE_RAG_ONLY
 void testGen(oc::CLP& cmd)
 {
 	auto n = cmd.getOr("n", 1ull << cmd.getOr("nn", 10));
@@ -661,10 +681,21 @@ void perfOPRFTcp(oc::CLP& cmd)
 {
     std::cout << "oprf_tcp is disabled for this coproto build; use --oprf or --shade_full." << std::endl;
 }
+#endif
+#include "RagBenchmark.h"
+
 int main(int argc, char** argv){
     CLP cmd;
     cmd.parse(argc, argv);
-    if (cmd.isSet("paxos")) {
+    if (cmd.isSet("shade_rag")) {
+        const auto workers = cmd.getOr<int>("nt", 4);
+        if (workers < 1) {
+            std::cerr << "SHADE worker count must be positive.\n";
+            return 2;
+        }
+        runShadeRag(cmd, static_cast<u64>(workers));
+#ifndef SHADE_RAG_ONLY
+    } else if (cmd.isSet("paxos")) {
         perfPaxos(cmd);  
     } else if (cmd.isSet("gen")) {
         testGen(cmd);
@@ -676,6 +707,12 @@ int main(int argc, char** argv){
         perfShadeFull(cmd);
     } else {
         testAdd(cmd);
+#else
+    } else {
+        std::cerr << "Use -shade_rag with -repository, -contributor, -payloads and -output. "
+                     "Set -nt to select the worker count (default: 4).\n";
+        return 2;
+#endif
     }
     return 0;
 }

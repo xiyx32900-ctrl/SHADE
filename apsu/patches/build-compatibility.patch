@@ -1,0 +1,109 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0ef67ce..daff7f8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -136,12 +136,17 @@ else()
+ endif()
+ 
+ # Flatbuffers
+-find_package(Flatbuffers REQUIRED)
+-if(NOT Flatbuffers_FOUND)
++find_package(FlatBuffers CONFIG REQUIRED)
++if(NOT FlatBuffers_FOUND)
+     message(FATAL_ERROR "Flatbuffers: not found")
+ else()
+     message(STATUS "Flatbuffers: found")
+-    get_target_property(FLATBUFFERS_FLATC_PATH flatbuffers::flatc IMPORTED_LOCATION_RELEASE)
++    if(TARGET flatbuffers::flatc)
++        get_target_property(FLATBUFFERS_FLATC_PATH flatbuffers::flatc IMPORTED_LOCATION_RELEASE)
++    endif()
++    if(NOT FLATBUFFERS_FLATC_PATH OR FLATBUFFERS_FLATC_PATH STREQUAL "FLATBUFFERS_FLATC_PATH-NOTFOUND")
++        find_program(FLATBUFFERS_FLATC_PATH flatc REQUIRED)
++    endif()
+     message(STATUS "flatc path: ${FLATBUFFERS_FLATC_PATH}")
+     include(CompileSchemaCXX)
+ endif()
+@@ -318,7 +323,7 @@ target_link_libraries(sender_cli_osn
+     PUBLIC SEAL::seal
+     PUBLIC Kuku::kuku
+     PUBLIC flatbuffers::flatbuffers
+-    PUBLIC jsoncpp_static)
++    PUBLIC JsonCpp::JsonCpp)
+ TARGET_LINK_LIBRARIES(sender_cli_osn PUBLIC ${OPENSSL_LIBRARIES})
+ target_link_libraries(sender_cli_osn PUBLIC oc::libOTe)
+ 
+@@ -330,7 +335,7 @@ target_link_libraries(sender_cli_ddh
+     PUBLIC SEAL::seal
+     PUBLIC Kuku::kuku
+     PUBLIC flatbuffers::flatbuffers
+-    PUBLIC jsoncpp_static)
++    PUBLIC JsonCpp::JsonCpp)
+ TARGET_LINK_LIBRARIES(sender_cli_ddh PUBLIC ${OPENSSL_LIBRARIES})
+ 
+ target_link_libraries(sender_cli_ddh PUBLIC oc::libOTe)
+@@ -343,7 +348,7 @@ target_link_libraries(receiver_cli_osn
+     PUBLIC SEAL::seal
+     PUBLIC Kuku::kuku
+     PUBLIC flatbuffers::flatbuffers
+-    PUBLIC jsoncpp_static)
++    PUBLIC JsonCpp::JsonCpp)
+ TARGET_LINK_LIBRARIES(receiver_cli_osn PUBLIC ${OPENSSL_LIBRARIES})
+ target_link_libraries(receiver_cli_osn PUBLIC oc::libOTe)
+ 
+@@ -355,7 +360,7 @@ target_link_libraries(receiver_cli_ddh
+     PUBLIC SEAL::seal
+     PUBLIC Kuku::kuku
+     PUBLIC flatbuffers::flatbuffers
+-    PUBLIC jsoncpp_static)
++    PUBLIC JsonCpp::JsonCpp)
+ target_link_libraries(receiver_cli_ddh PUBLIC ${OPENSSL_LIBRARIES})
+ 
+ target_link_libraries(receiver_cli_ddh PUBLIC oc::libOTe)
+diff --git a/receiver/apsu/bin_bundle.cpp b/receiver/apsu/bin_bundle.cpp
+index 35e7603..2ea2d0c 100644
+--- a/receiver/apsu/bin_bundle.cpp
++++ b/receiver/apsu/bin_bundle.cpp
+@@ -108,10 +108,6 @@ namespace apsu {
+             MemoryPoolHandle &pool,
+             Plaintext &random_plain) const
+         {
+-#ifdef SEAL_THROW_ON_TRANSPARENT_CIPHERTEXT
+-            static_assert(
+-                false, "SEAL must be built with SEAL_THROW_ON_TRANSPARENT_CIPHERTEXT=OFF");
+-#endif
+             // We need to have enough ciphertext powers to evaluate this polynomial
+             if (ciphertext_powers.size() < max<size_t>(batched_coeffs.size(), 2)) {
+                 throw invalid_argument("not enough ciphertext powers available");
+@@ -196,10 +192,6 @@ namespace apsu {
+             MemoryPoolHandle &pool,
+             seal::Plaintext &random_plain) const
+         {
+-#ifdef SEAL_THROW_ON_TRANSPARENT_CIPHERTEXT
+-            static_assert(
+-                false, "SEAL must be built with SEAL_THROW_ON_TRANSPARENT_CIPHERTEXT=OFF");
+-#endif
+             // We need to have enough ciphertext powers to evaluate this polynomial
+             if (ciphertext_powers.size() < max<size_t>(batched_coeffs.size(), 2)) {
+                 throw invalid_argument("not enough ciphertext powers available");
+@@ -370,7 +362,7 @@ namespace apsu {
+             bool compressed)
+             : crypto_context(move(context))
+         {
+-            compr_mode_type compr_mode = compressed ? compr_mode_type::zstd : compr_mode_type::none;
++            compr_mode_type compr_mode = compr_mode_type::none;
+ 
+             // Find the highest degree polynomial in the list. The max degree determines how many
+             // Plaintexts we need to make
+diff --git a/receiver/apsu/receiver_db.cpp b/receiver/apsu/receiver_db.cpp
+index bc4d06f..b29d3a2 100644
+--- a/receiver/apsu/receiver_db.cpp
++++ b/receiver/apsu/receiver_db.cpp
+@@ -754,7 +754,7 @@ namespace apsu {
+ 
+             // Compute the total number of BinBundles
+             return accumulate(
+-                bin_bundles_.cbegin(), bin_bundles_.cend(), size_t(0), [&](auto &a, auto &b) {
++                bin_bundles_.cbegin(), bin_bundles_.cend(), size_t(0), [&](size_t a, const auto &b) {
+                     return a + b.size();
+                 });
+         }

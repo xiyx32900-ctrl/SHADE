@@ -1,50 +1,9 @@
-# SHADE Reproduction Harness
+# Experiment scripts
 
-This harness runs the experiments that can be supported by the released SHADE
-repository.
+Run commands from the repository root. Follow [Setup](../docs/SETUP.md) for pinned sources, build options and corpus digests. See [measurement definitions](../docs/REMARKS.md) before comparing the two benchmarks.
 
-The dataset preparation step creates reusable corpus files with full text and
-stable canonical identifiers, plus ID-only large/small split manifests up to
-`2^15`.
+* `python3 -B scripts/reproduce.py` verifies the archived Table I, Figs. 5–6 estimates, Fig. 7 and Table II. `python3 scripts/plot_figures.py build/figures` renders all nine panels with ReportLab.
+* `bash scripts/run_fig7.sh runs/new-run` launches the four-protocol comparison on Linux. It calls `rag_dedup_workload.py`, `run_rag_comparison.py` and `run_fig7_mpc4j.py` on identical data, then `collect_fig7.py` and `reproduce.py` for the results. The Java launcher requires `Fig7Mpc4jRag.java` and the JSZ22 bin capacity patch.
+* `prepare_datasets.py` supplies shared text normalization and SHA-256 identifiers. Its standalone CLI and other older scripts remain available for [historical experiments](https://github.com/xiyx32900-ctrl/SHADE/tree/5148fb84d891f83d9d0071200132381ee310c881/scripts).
 
-Each corpus row has:
-
-```json
-{"dataset": "...", "source_doc_id": "...", "canonical_id": "...", "text": "...", "text_len": 123}
-```
-
-Each split row has:
-
-```json
-{"side": "large", "canonical_id": "..."}
-```
-
-The upstream SHADE executable does not ingest text records, so later benchmark
-steps use these files for cardinalities and splits while the released binary
-measures protocol primitives over random blocks.
-
-## Paths
-
-- SHADE source: `/tmp/shade_repro_ghc/SHADE`
-- Dataset samples: `/tmp/shade_repro_ghc/experiments/data`
-- Results: `/tmp/shade_repro_ghc/experiments/results`
-
-## Commands
-
-```bash
-python3 -m pip install --user ir_datasets
-python3 /tmp/shade_repro_ghc/experiments/scripts/prepare_datasets.py --max-exp 15
-python3 /tmp/shade_repro_ghc/experiments/scripts/run_microbench.py --max-exp 15 --trials 1
-```
-
-The final table is written to:
-
-```text
-/tmp/shade_repro_ghc/experiments/results/microbench_results.csv
-```
-
-## Limitations
-
-This is not a faithful reproduction of all paper figures because the public
-repository does not include the end-to-end RAG union experiment driver, dataset
-ingestion path, network shaping scripts, baselines, or plotting scripts.
+Only the full-record launchers are used to measure the revised Fig. 7 and Table II.

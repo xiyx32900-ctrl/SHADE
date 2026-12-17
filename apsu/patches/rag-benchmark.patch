@@ -1,0 +1,214 @@
+diff --git a/Kunlun/netio/stream_channel.hpp b/Kunlun/netio/stream_channel.hpp
+index fd4ac87..5e9349a 100644
+--- a/Kunlun/netio/stream_channel.hpp
++++ b/Kunlun/netio/stream_channel.hpp
+@@ -17,6 +17,11 @@
+ #include "../crypto/ec_point.hpp"
+ 
+ const inline size_t NETWORK_BUFFER_SIZE = 1024*1024;
++#ifdef APSU_RAG_BENCHMARK
++#include <atomic>
++inline std::atomic<std::size_t> rag_netio_bytes_sent{0};
++#endif
++
+ const inline size_t FILE_BUFFER_SIZE = 1024*16;
+ 
+ class NetIO{ 
+@@ -210,6 +215,9 @@ inline void NetIO::SendDataInternal(const void *data, size_t LEN)
+ 	** if stream is not explicitly flushed, the data will not be sent
+ 	*/
+ 	fflush(stream); 
++#ifdef APSU_RAG_BENCHMARK
++	rag_netio_bytes_sent.fetch_add(HAVE_SENT_LEN, std::memory_order_relaxed);
++#endif
+ }
+ 
+ // the very basic receive function
+diff --git a/cli/receiver/receiver.cpp b/cli/receiver/receiver.cpp
+index ad39b01..794f886 100644
+--- a/cli/receiver/receiver.cpp
++++ b/cli/receiver/receiver.cpp
+@@ -3,6 +3,7 @@
+ 
+ // STD
+ #include <csignal>
++#include <cstdlib>
+ #include <fstream>
+ #include <functional>
+ #include <iostream>
+@@ -148,7 +149,16 @@ int start_receiver(const CLP &cmd)
+ {
+     auto start_time = std::chrono::steady_clock::now();
+     APSU_LOG_INFO(__FILE__ << __LINE__);
++#ifdef APSU_RAG_BENCHMARK
++    const char* rag_kkrt_port = std::getenv("RAG_KKRT_PORT");
++    auto ReceiverKKRTSocket = coproto::asioConnect(
++        rag_kkrt_port ? std::string("127.0.0.1:") + rag_kkrt_port : "localhost:1212", true);
++#else
+     auto ReceiverKKRTSocket = coproto::asioConnect("localhost:1212",true);
++#endif
++#ifdef APSU_RAG_BENCHMARK
++    const auto rag_setup_start = std::chrono::steady_clock::now();
++#endif
+ 
+ 
+ 
+@@ -195,12 +205,21 @@ int start_receiver(const CLP &cmd)
+     receiver.set_item_len(cmd.item_byte_count());
+ #endif
+     ZMQReceiverDispatcher dispatcher(receiver_db, receiver);
++#ifdef APSU_RAG_BENCHMARK
++    const auto rag_online_start = std::chrono::steady_clock::now();
++#endif
+ 
+ 
+     // The dispatcher will run until stopped.
+     dispatcher.run(stop, cmd.net_port());
+ 
+     auto end_time = std::chrono::steady_clock::now();
++#ifdef APSU_RAG_BENCHMARK
++    std::cout << "RAG_APSU_RECEIVER "
++              << std::chrono::duration<double>(rag_online_start - rag_setup_start).count() << ' '
++              << std::chrono::duration<double>(end_time - rag_online_start).count() << ' '
++              << rag_netio_bytes_sent.load() + ReceiverKKRTSocket.bytesSent() << std::endl;
++#endif
+     auto running_time = end_time-start_time;
+     std::cout<<"\n\n\n\n receiver all time"<<std::chrono::duration<double,std::milli> (running_time).count()<<std::endl<<std::endl<<std::endl;
+     print_timing_report(recv_stopwatch);
+diff --git a/cli/sender/sender.cpp b/cli/sender/sender.cpp
+index bbdd73e..5f1f748 100644
+--- a/cli/sender/sender.cpp
++++ b/cli/sender/sender.cpp
+@@ -124,7 +124,13 @@ int main(int argc, char *argv[])
+ int remote_query(const CLP &cmd)
+ {
+     APSU_LOG_INFO(__FILE__ << __LINE__);
++#ifdef APSU_RAG_BENCHMARK
++    const char* rag_kkrt_port = std::getenv("RAG_KKRT_PORT");
++    auto SenderKKRTSocket = coproto::asioConnect(
++        rag_kkrt_port ? std::string("127.0.0.1:") + rag_kkrt_port : "localhost:1212", false);
++#else
+     auto SenderKKRTSocket = coproto::asioConnect("localhost:1212",false);
++#endif
+     APSU_LOG_INFO(__FILE__ << __LINE__);
+ 
+ 
+@@ -184,6 +190,12 @@ int remote_query(const CLP &cmd)
+         return -1;
+     }
+     print_transmitted_data(channel);
++#ifdef APSU_RAG_BENCHMARK
++    std::cout << "RAG_APSU_SENDER "
++              << rag_netio_bytes_sent.load() + SenderKKRTSocket.bytesSent() + channel.bytes_sent() +
++                     channel.bytes_received()
++              << std::endl;
++#endif
+     print_timing_report(sender_stopwatch);
+     SenderKKRTSocket.close();
+     //print_intersection_results(orig_items, items_vec, query_result, cmd.output_file());
+diff --git a/receiver/apsu/receiver_ddh.cpp b/receiver/apsu/receiver_ddh.cpp
+index 4e3be0f..1c5b863 100644
+--- a/receiver/apsu/receiver_ddh.cpp
++++ b/receiver/apsu/receiver_ddh.cpp
+@@ -17,6 +17,11 @@
+ #include "apsu/util/stopwatch.h"
+ #include "apsu/util/utils.h"
+ #include "apsu/peqt/DDHPEQT.h"
++#ifdef APSU_RAG_BENCHMARK
++#include "rag_records.h"
++#include "Kunlun/crypto/setup.hpp"
++#include <cstdlib>
++#endif
+ // SEAL
+ #include "seal/evaluator.h"
+ #include "seal/modulus.h"
+@@ -370,13 +375,37 @@ namespace apsu {
+             APSU_LOG_INFO(random_matrix.size());
+ 
+             std::vector<uint8_t> vec_result;
++#ifdef APSU_RAG_BENCHMARK
++            const char* rag_peqt_port = std::getenv("RAG_PEQT_PORT");
++            NetIO server("server", rag_peqt_port ? "127.0.0.1" : "", rag_peqt_port ? std::stoi(rag_peqt_port) : 59999);
++#else
+             NetIO server("server","",59999);
++#endif
+             auto peqt_ans = peqt::ddh_peqt_receiver(server,random_matrix,alpha_max_cache_count,item_cnt);
+ 
+             all_timer.setTimePoint("ProcessBinBundleCache finished");
+             APSU_LOG_INFO("Finished processing query request");
+             
+ #if APSU == 1
++#ifdef APSU_RAG_BENCHMARK
++            if (const char* path = std::getenv("RAG_OUTPUT_TSV")) {
++                std::size_t padded = ((item_cnt >> 7) + 1) << 7;
++                std::vector<std::uint8_t> choices(padded, 0);
++                std::fill_n(choices.begin(), item_cnt, 1);
++                for (auto index : peqt_ans) choices.at(index) = 0;
++                CRYPTO_Initialize();
++                auto pp = ALSZOTE::Setup(128);
++                auto records = ALSZOTE::OnesidedReceiveByteVector(server, pp, choices, padded);
++                CRYPTO_Finalize();
++
++                std::ofstream output(path);
++                if (!output) throw std::runtime_error("Cannot open RAG output file");
++                for (const auto& record : records) rag::writeRecord(output, record);
++                output.close();
++                if (!output) throw std::runtime_error("Cannot write RAG output file");
++                return;
++            }
++#endif
+             std::vector<block> Diffset;
+             KunlunOT::ALSZ_KL_ChosenReceiver(server,Diffset,item_cnt,peqt_ans);
+ #endif
+diff --git a/sender/apsu/sender_ddh.cpp b/sender/apsu/sender_ddh.cpp
+index 8eb373f..939a2ba 100644
+--- a/sender/apsu/sender_ddh.cpp
++++ b/sender/apsu/sender_ddh.cpp
+@@ -21,6 +21,11 @@
+ 
+ #include "apsu/utils.h"
+ #include "apsu/peqt/DDHPEQT.h"
++#ifdef APSU_RAG_BENCHMARK
++#include "rag_records.h"
++#include "Kunlun/crypto/setup.hpp"
++#include <cstdlib>
++#endif
+ 
+ 
+ // SEAL
+@@ -475,7 +480,12 @@ namespace apsu {
+                 f.get();
+             }
+             // pm-PEQT 
++#ifdef APSU_RAG_BENCHMARK
++            const char* rag_peqt_port = std::getenv("RAG_PEQT_PORT");
++            NetIO client("client", "127.0.0.1", rag_peqt_port ? std::stoi(rag_peqt_port) : 59999);
++#else
+             NetIO client("client", "127.0.0.1", 59999);
++#endif
+             auto permutation = peqt::ddh_peqt_sender(client,decrypt_randoms_matrix,alpha_max_cache_count,item_cnt);
+    
+            
+@@ -483,7 +493,21 @@ namespace apsu {
+         
+ #if ARBITARY == 0 
+           // memory overfit
+-            
++#ifdef APSU_RAG_BENCHMARK
++            if (const char* path = std::getenv("RAG_PAYLOADS")) {
++                auto payloads = rag::loadPayloads(path);
++                std::size_t padded = ((item_cnt >> 7) + 1) << 7;
++                std::vector<rag::Bytes> records(padded, rag::Bytes(payloads.width));
++                for (const auto& [bucket, item] : itt.table_idx_to_item_idx_) {
++                    records.at(permutation.at(bucket)) = payloads.records.at(origin_item.at(item));
++                }
++                CRYPTO_Initialize();
++                auto pp = ALSZOTE::Setup(128);
++                ALSZOTE::OnesidedSendByteVector(client, pp, records, padded);
++                CRYPTO_Finalize();
++                return;
++            }
++#endif
+             for(int i=0;i<item_cnt;i++)
+                 shuffleMessages[permutation[i]]=sendMessages[i];
+ 

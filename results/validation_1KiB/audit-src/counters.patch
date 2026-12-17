@@ -1,0 +1,46 @@
+--- a/shade/RagBenchmark.h
++++ b/shade/RagBenchmark.h
+@@ -136,6 +136,7 @@
+     contributorPaxos.init(repository.size(), pp, receivedSetup.back());
+     oc::Matrix<block> contributorDictionary(pp.size(), 2);
+     std::copy_n(receivedSetup.begin(), pp.size() * 2, contributorDictionary.data());
++    const auto aSetup = sockets[0].bytesSent(), cSetup = sockets[1].bytesSent();
+     auto setupEnd = Clock::now();
+ 
+     std::vector<u64> indexes;
+@@ -151,6 +152,7 @@
+         returned[2 * i + 1] = ciphertext.c1;
+     });
+     auto receivedCiphertexts = transferRagBuffer(sockets[1], sockets[0], std::move(returned));
++    const auto aCipher = sockets[0].bytesSent(), cCipher = sockets[1].bytesSent();
+     std::vector<u8> unmatched(rho);
+     forEachRagRow(rho, workers, [&](u64 i) {
+         unmatched[i] = !decryptMatches(sk, sentinel, {receivedCiphertexts[2 * i], receivedCiphertexts[2 * i + 1]});
+@@ -170,6 +172,7 @@
+         sender.send(keys, senderPrng, sockets[1]), receiver.receive(choices, receivedKeys, receiverPrng, sockets[0])));
+     std::get<0>(result).result();
+     std::get<1>(result).result();
++    const auto aOT = sockets[0].bytesSent(), cOT = sockets[1].bytesSent();
+     const rag::Bytes empty(payloads.width);
+     rag::Bytes maskedRecords(rho * payloads.width);
+     forEachRagRow(rho, workers, [&](u64 i) {
+@@ -180,6 +183,7 @@
+     });
+     auto receivedRecords = transferRagBuffer(sockets[1], sockets[0], std::move(maskedRecords));
+ 
++    const auto aRecords = sockets[0].bytesSent(), cRecords = sockets[1].bytesSent();
+     std::ofstream output(cmd.get<std::string>("output"));
+     if (!output) throw std::runtime_error("Cannot open RAG output file");
+     for (u64 i = 0; i < rho; ++i) {
+@@ -193,6 +197,11 @@
+ 
+     auto finished = Clock::now();
+     auto totalBytes = sockets[0].bytesSent() + sockets[1].bytesSent();
++    std::cout << "PHASE setup " << aSetup << ' ' << cSetup << '\n'
++              << "PHASE ciphertexts " << aCipher-aSetup << ' ' << cCipher-cSetup << '\n'
++              << "PHASE ot " << aOT-aCipher << ' ' << cOT-cCipher << '\n'
++              << "PHASE records " << aRecords-aOT << ' ' << cRecords-cOT << '\n'
++              << "FRAMES " << rho << ' ' << payloads.width << ' ' << rag::headerSize << '\n';
+     std::cout << "RAG_SHADE_WORKERS " << workers << '\n';
+     std::cout << "RAG_SHADE " << secondsSince(started, setupEnd) << ' '
+               << secondsSince(setupEnd, finished) << ' ' << setupBytes << ' '

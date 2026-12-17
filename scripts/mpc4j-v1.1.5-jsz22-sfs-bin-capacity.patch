@@ -1,0 +1,27 @@
+--- a/mpc4j-s2pc-pso/src/main/java/edu/alibaba/mpc4j/s2pc/pso/psu/jsz22/Jsz22SfsPsuClient.java
++++ b/mpc4j-s2pc-pso/src/main/java/edu/alibaba/mpc4j/s2pc/pso/psu/jsz22/Jsz22SfsPsuClient.java
+@@ -177,7 +177,9 @@
+         } else {
+             firstPi = PermutationNetworkUtils.randomPermutation(binNum, secureRandom);
+         }
+-        maxBinSize = MaxBinSizeUtils.expectMaxBinSize(clientElementSize, binNum);
++        // The receiver inserts each repository element under every public hash key.
++        int clientBinInsertions = Math.multiplyExact(clientElementSize, cuckooHashNum);
++        maxBinSize = MaxBinSizeUtils.expectMaxBinSize(clientBinInsertions, binNum);
+         oprfOutputByteLength = Jsz22SfsPsuPtoDesc.getOprfByteLength(binNum, maxBinSize);
+         oprfOutputMap = HashFactory.createInstance(getEnvType(), oprfOutputByteLength);
+         // 设置布谷鸟哈希
+--- a/mpc4j-s2pc-pso/src/main/java/edu/alibaba/mpc4j/s2pc/pso/psu/jsz22/Jsz22SfsPsuServer.java
++++ b/mpc4j-s2pc-pso/src/main/java/edu/alibaba/mpc4j/s2pc/pso/psu/jsz22/Jsz22SfsPsuServer.java
+@@ -173,7 +173,10 @@
+         } else {
+             secondPi = PermutationNetworkUtils.randomPermutation(binNum, secureRandom);
+         }
+-        maxBinSize = MaxBinSizeUtils.expectMaxBinSize(clientElementSize, binNum);
++        // Match the receiver's public capacity for all hash-key insertions.
++        int clientBinInsertions = Math.multiplyExact(
++            clientElementSize, CuckooHashBinFactory.getHashNum(cuckooHashBinType));
++        maxBinSize = MaxBinSizeUtils.expectMaxBinSize(clientBinInsertions, binNum);
+         // 初始化OPRF哈希
+         int oprfOutputByteLength = Jsz22SfsPsuPtoDesc.getOprfByteLength(binNum, maxBinSize);
+         oprfOutputMap = HashFactory.createInstance(envType, oprfOutputByteLength);

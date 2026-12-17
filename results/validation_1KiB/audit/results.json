@@ -1,0 +1,96 @@
+{
+  "exe_sha256": "14dfacf619a084d193303262f4562d04d4e1a9cd270e685f4e0e0ba1e35cbf25",
+  "cpu_ids": [
+    18,
+    19,
+    20,
+    21
+  ],
+  "workers": 4,
+  "S": 32768,
+  "L": 2048,
+  "body_bytes_per_record": 1024,
+  "msmarco_sha256": "03f02f68e1bbae18fa49d84921ab882ac978135566d06da13b5fa1bb8dcf1502",
+  "fiqa_jsonl_sha256": "ff593e4df9933955dc3af83be0c3fa28ac7465f627e08c2e53593e734d506517",
+  "input_spec": "Full nonempty UTF-8 texts fitting in 1024 bytes, right-padded with ASCII spaces. SHA-256 on lowercased whitespace-normalized text. Deterministic order after seeded shuffle.",
+  "rho": 41616,
+  "frame_header_bytes": 68,
+  "cases": {
+    "max_overlap": {
+      "overlap": 2048,
+      "expected": 30720,
+      "expected_sha256": "5ddcd3b9218a1128cbd41c3f8618fe0e5dc2a063fc9bd92b49e233bf3f9beb05",
+      "fiqa_records": 30720,
+      "copied_ms_marco_records": 2048,
+      "unpadded_novel_text_bytes": 14663426,
+      "repository_sha256": "0ff28fff923c821886de86ee00c7852a7db90358ac9f4b7750ddd106d1dddcfc",
+      "contributor_sha256": "43ed287e14f64fbfd3df0ebc57e43a41bd21bec3184194422a4bbf73acbdef65",
+      "payload_input_sha256": "1e695a46c0ccb37dff74d1cc11b4a955f5fb401c6f6806874ad7ee691da36cdd",
+      "trials": [
+        {
+          "count": 30720,
+          "body_bytes": 31457280,
+          "canonical_output_sha256": "5ddcd3b9218a1128cbd41c3f8618fe0e5dc2a063fc9bd92b49e233bf3f9beb05",
+          "exact_payload_and_key_match": true,
+          "missing": 0,
+          "extra": 0,
+          "duplicate_output": 0,
+          "repository_records_returned": 0,
+          "trial": 1,
+          "setup_s": 0.257335,
+          "online_s": 36.1716,
+          "end_to_end_s": 36.428935,
+          "setup_bytes": 89584,
+          "online_bytes": 48149845,
+          "total_bytes": 48239429
+        }
+      ],
+      "medians": {
+        "setup_s": 0.257335,
+        "online_s": 36.1716,
+        "end_to_end_s": 36.428935,
+        "setup_bytes": 89584,
+        "online_bytes": 48149845,
+        "total_bytes": 48239429
+      }
+    },
+    "disjoint": {
+      "overlap": 0,
+      "expected": 32768,
+      "expected_sha256": "29fde0ef5e964887815562be7cf742c8385860b0313769638efe75027da9096e",
+      "fiqa_records": 32768,
+      "copied_ms_marco_records": 0,
+      "unpadded_novel_text_bytes": 15635864,
+      "repository_sha256": "0ff28fff923c821886de86ee00c7852a7db90358ac9f4b7750ddd106d1dddcfc",
+      "contributor_sha256": "d7036426bf8b348b8450a344aa3fac5bfd237d8e46eaed37b9602c1e37945d3b",
+      "payload_input_sha256": "6c3b85fe78677cb1b8b0609e8dde3bcd9985e214e77e5af97f211a9cbd30925f",
+      "trials": [
+        {
+          "count": 32768,
+          "body_bytes": 33554432,
+          "canonical_output_sha256": "29fde0ef5e964887815562be7cf742c8385860b0313769638efe75027da9096e",
+          "exact_payload_and_key_match": true,
+          "missing": 0,
+          "extra": 0,
+          "duplicate_output": 0,
+          "repository_records_returned": 0,
+          "trial": 1,
+          "setup_s": 0.237326,
+          "online_s": 35.6128,
+          "end_to_end_s": 35.850126,
+          "setup_bytes": 89584,
+          "online_bytes": 48149845,
+          "total_bytes": 48239429
+        }
+      ],
+      "medians": {
+        "setup_s": 0.237326,
+        "online_s": 35.6128,
+        "end_to_end_s": 35.850126,
+        "setup_bytes": 89584,
+        "online_bytes": 48149845,
+        "total_bytes": 48239429
+      }
+    }
+  }
+}

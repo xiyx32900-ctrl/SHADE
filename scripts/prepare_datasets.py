@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Prepare bounded SHADE input manifests from MS MARCO and FiQA.
+"""Legacy manifest CLI and shared normalization for the full-record benchmark.
 
-The upstream SHADE binary does not accept document text as input. This script
-therefore materializes canonical record identifiers and deterministic samples so
-that benchmark sizes are tied to real corpora while the C++ binary measures the
-protocol primitive at the same cardinalities.
+Use rag_dedup_workload.py to prepare the current Fig. 7 inputs and payloads.
 """
 
 from __future__ import annotations
